@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d1a">
+<meta name="description" content="Jarvish Hindi AI voice assistant">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Jarvish AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d1a;--card:#171b38;--fg:#eceefb;--mute:#9aa0c4;--line:#252a4d;--a1:#7c5cff;--a2:#2ee6d6;--a3:#ff5ca8}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(1000px 600px at 50% -10%,#141833,var(--bg));color:var(--fg);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif;padding:12px 16px}
+.app{max-width:640px;margin:auto;height:100%;min-height:0;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{font-size:19px;margin:0}
+.tools{display:flex;gap:6px}.ghost{background:transparent;border:1px solid var(--line);color:var(--mute);border-radius:999px;padding:7px 11px;font:inherit;font-size:12px}
+.stage{display:flex;flex-direction:column;align-items:center;gap:7px;padding:8px 0}
+.orb{width:126px;height:126px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff8,transparent 38%),conic-gradient(var(--a1),var(--a2),var(--a3),var(--a1));box-shadow:0 0 55px #7c5cff66;animation:idle 5s ease-in-out infinite}
+.orb[data-s=listening]{animation:listen 1s infinite}.orb[data-s=thinking]{animation:spin 1.2s linear infinite}.orb[data-s=speaking]{animation:speak .55s infinite}
+@keyframes idle{50%{transform:scale(1.04)}}@keyframes listen{50%{transform:scale(1.13);box-shadow:0 0 80px #2ee6d6aa}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes speak{50%{transform:scale(1.1)}}
+.status{color:var(--mute);font-size:13px;min-height:20px;text-align:center}
+.chat{flex:1;min-height:100px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px}
+.msg{max-width:88%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}.me{align-self:flex-end;background:linear-gradient(135deg,var(--a1),#5a45d6);color:white;border-bottom-right-radius:4px}.ai{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}.note{font-size:13px;color:#ffd28b;text-align:center}
+form{display:flex;gap:8px;align-items:center}input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:999px;color:var(--fg);padding:12px 15px;font:inherit}
+.btn{width:46px;height:46px;flex:none;border:0;border-radius:50%;color:white;background:linear-gradient(135deg,var(--a1),var(--a3));font-size:19px}
+.btn:disabled{opacity:.5}.mic[data-on=true]{background:linear-gradient(135deg,var(--a2),var(--a1))}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>Jarvish AI</h1><div class="tools"><button class="ghost" id="install" hidden>Install App</button><button class="ghost" id="voice">आवाज़: चालू</button><button class="ghost" id="clear">साफ़ करें</button></div></header>
+<section class="stage"><div class="orb" id="orb" data-s="idle"></div><div class="status" id="status">नमस्ते! बोलकर या लिखकर पूछिए।</div></section>
+<div class="chat" id="chat" aria-live="polite"><div class="msg ai">नमस्ते! मैं Jarvish हूँ। हिंदी, Hinglish या English में सवाल पूछिए।</div><div class="note" id="setupNote">AI जवाब चालू करने के लिए सुरक्षित AI सर्वर का URL सेट करना होगा। सेटअप निर्देश README में हैं।</div></div>
+<form id="form"><button class="btn mic" id="mic" type="button" aria-label="बोलिए">🎙</button><input id="q" autocomplete="off" placeholder="यहाँ लिखिए…" aria-label="सवाल"><button class="btn" id="send" type="submit" aria-label="भेजें">➤</button></form>
+</div>
+<script>
+const $=id=>document.getElementById(id), chat=$('chat'), orb=$('orb'), statusEl=$('status'), q=$('q');
+let voiceOn=true, busy=false, recognition=null, deferredInstall=null;
+const API_URL = ""; // अपना HTTPS backend URL यहाँ डालें; API key कभी इस HTML में न रखें।
+function setState(s,t){orb.dataset.s=s;if(t)statusEl.textContent=t}
+function add(cls,t){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+function speak(t){if(!voiceOn||!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';u.rate=.98;u.onstart=()=>setState('speaking','बोल रहा हूँ…');u.onend=()=>setState('idle','कुछ भी पूछिए।');speechSynthesis.speak(u)}
+async function ask(text){
+ text=(text||'').trim();if(!text||busy)return;
+ add('me',text);q.value='';busy=true;$('send').disabled=true;setState('thinking','सोच रहा हूँ…');
+ if(!API_URL){add('ai','Jarvish का इंटरफेस और आवाज़ तैयार है, लेकिन AI सर्वर अभी कनेक्ट नहीं है। README में दिए सेटअप के बाद मैं सवालों के जवाब दे पाऊँगा।');setState('idle','AI सर्वर कनेक्शन बाकी है');busy=false;$('send').disabled=false;return;}
+ const out=add('ai','जवाब तैयार हो रहा है…');
+ try{
+  const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,language:'auto'})});
+  if(!r.ok)throw new Error('Server error '+r.status);
+  const data=await r.json();const answer=(data.reply||data.text||'जवाब नहीं मिला।').trim();out.textContent=answer;speak(answer);if(!voiceOn)setState('idle','कुछ भी पूछिए।');
+ }catch(e){out.textContent='कनेक्शन नहीं हो पाया। इंटरनेट और AI सर्वर URL जाँचें।';setState('idle','कनेक्शन में समस्या');}
+ finally{busy=false;$('send').disabled=false}
+}
+$('form').addEventListener('submit',e=>{e.preventDefault();ask(q.value)});
+$('clear').onclick=()=>{chat.innerHTML='<div class="msg ai">नई बातचीत शुरू करें।</div>';setState('idle','कुछ भी पूछिए।')};
+$('voice').onclick=()=>{voiceOn=!voiceOn;$('voice').textContent='आवाज़: '+(voiceOn?'चालू':'बंद');if(!voiceOn)speechSynthesis.cancel()};
+$('mic').onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){add('ai','इस ब्राउज़र में Voice Input उपलब्ध नहीं है। Chrome में कोशिश करें या लिखकर पूछें।');return}
+ if(recognition){recognition.stop();return}
+ recognition=new SR();recognition.lang='hi-IN';recognition.interimResults=false;recognition.onstart=()=>{$('mic').dataset.on='true';setState('listening','सुन रहा हूँ…')};
+ recognition.onresult=e=>{q.value=e.results[0][0].transcript;ask(q.value)};
+ recognition.onerror=()=>add('ai','माइक की अनुमति जाँचें।');recognition.onend=()=>{$('mic').dataset.on='false';recognition=null;setState('idle','कुछ भी पूछिए।')};recognition.start();
+};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('install').hidden=true};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>

@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "Jarvish AI Assistant",
+  "short_name": "Jarvish",
+  "description": "Hindi voice assistant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0d1a",
+  "theme_color": "#0b0d1a",
+  "orientation": "portrait",
+  "icons": []
+}
